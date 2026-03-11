@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>ULTRA TAP PRO</title>
+    
+    <script src="https://static.adsgram.ai/js/adsgram-ad-sdk.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.0.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.0.0/firebase-database-compat.js"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <style>
+        :root { --gold: #ffcf40; --bg: #0b0e14; }
+        body { background: radial-gradient(circle, #1c2331, #0b0e14); color: white; text-align: center; font-family: 'Inter', sans-serif; height: 100vh; margin: 0; overflow: hidden; user-select: none; }
+        .header { padding: 40px 10px 10px; font-size: 45px; font-weight: 900; color: var(--gold); }
+        .sub-text { font-size: 14px; color: #8a8d91; letter-spacing: 2px; text-transform: uppercase; }
+
+        /* Coin Area */
+        #coin-container { position: relative; display: inline-block; margin-top: 40px; touch-action: manipulation; }
+        #coin { width: 220px; cursor: pointer; transition: transform 0.05s; z-index: 5; filter: drop-shadow(0 0 30px rgba(255, 207, 64, 0.25)); }
+        #coin:active { transform: scale(0.94); }
+
+        /* Floating +1 */
+        .floating-text { position: absolute; color: var(--gold); font-size: 32px; font-weight: 800; pointer-events: none; animation: floatUp 0.7s ease-out forwards; z-index: 10; }
+        @keyframes floatUp { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(-130px); opacity: 0; } }
+
+        /* Energy Bar */
+        .stats-area { margin-top: 40px; width: 85%; margin: 40px auto 0 auto; }
+        .energy-label { display: flex; justify-content: space-between; font-size: 16px; margin-bottom: 8px; }
+        .energy-bar-bg { background: #1e293b; height: 14px; border-radius: 20px; overflow: hidden; border: 1px solid #334155; }
+        #energy-bar-fill { background: linear-gradient(90deg, #ffcf40, #ff9f43); width: 100%; height: 100%; }
+
+        /* Screens */
+        #leaderboard-screen { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--bg); z-index: 100; padding-top: 50px; }
+        .list { width: 90%; margin: 20px auto; background: #1e293b; border-radius: 15px; padding: 10px; }
+        .item { display: flex; justify-content: space-between; padding: 12px; border-bottom: 1px solid #334155; }
+
+        /* Buttons */
+        .btn { width: 85%; padding: 16px; border: none; border-radius: 18px; font-size: 18px; font-weight: 700; cursor: pointer; margin-top: 10px; }
+        .btn-ad { background: linear-gradient(180deg, #2ecc71, #27ae60); color: white; margin-top: 30px; }
+        .btn-rank { background: #3498db; color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="header"><div class="sub-text">Balance</div>💰 <span id="balance">0</span></div>
+    
+    <div id="coin-container"><img id="coin" src="https://cdn-icons-png.flaticon.com/512/5968/5968310.png"></div>
+
+    <div class="stats-area">
+        <div class="energy-label"><span>⚡ Energy</span><span><span id="energy-text">500</span> / 500</span></div>
+        <div class="energy-bar-bg"><div id="energy-bar-fill"></div></div>
+    </div>
+
+    <button class="btn btn-ad" onclick="watchAd()">📺 WATCH AD (+500)</button>
+    <button class="btn btn-rank" onclick="openRank()">🏆 RANKING</button>
+
+    <div id="leaderboard-screen">
+        <h2>🏆 Top Players</h2>
+        <div id="rank-data" class="list"></div>
+        <button class="btn" style="background:#e74c3c; color:white;" onclick="closeRank()">CLOSE</button>
+    </div>
+
+    <script>
+        // 1. Firebase Config (PASTE YOURS HERE)
+        const firebaseConfig = {
+            apiKey: "AIzaSyBtZbTfnz_7ZZVzXdcxl7F6Yj1Viw6QiDw",
+            databaseURL: "https://taptoearn-c4124-default-rtdb.firebaseio.com",
+            projectId: "taptoearn-c4124",
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // 2. Setup
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        const userId = tg.initDataUnsafe?.user?.id || "guest_" + Math.floor(Math.random()*1000);
+        const username = tg.initDataUnsafe?.user?.username || "Player";
+        
+        let balance = 0;
+        let energy = 500;
+        const maxEnergy = 500;
+
+        // Load Data
+        db.ref('users/' + userId).once('value', (s) => {
+            if(s.exists()){ balance = s.val().balance; updateUI(); }
+        });
+
+        // 3. Game Logic
+        document.getElementById('coin').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if(energy > 0) {
+                balance++; energy--;
+                createPop(e.touches[0].clientX, e.touches[0].clientY);
+                updateUI(); saveData();
+            }
+        });
+
+        function createPop(x, y) {
+            const d = document.createElement('div');
+            d.className = 'floating-text'; d.innerText = '+1';
+            d.style.left = (x-20)+'px'; d.style.top = (y-50)+'px';
+            document.body.appendChild(d);
+            setTimeout(() => d.remove(), 700);
+        }
+
+        // 4. Adsgram
+        const AdController = window.Adsgram.init({ blockId: "YOUR_BLOCK_ID" });
+        function watchAd() {
+            AdController.show().then(() => {
+                balance += 500; energy = maxEnergy;
+                updateUI(); saveData();
+            }).catch(() => alert("Ad not ready"));
+        }
+
+        // 5. Leaderboard
+        function openRank() {
+            document.getElementById('leaderboard-screen').style.display = 'block';
+            const res = document.getElementById('rank-data'); res.innerHTML = "Loading...";
+            db.ref('users').orderByChild('balance').limitToLast(10).once('value', (snap) => {
+                res.innerHTML = ""; let p = [];
+                snap.forEach(c => p.push(c.val()));
+                p.reverse().forEach((u, i) => {
+                    res.innerHTML += `<div class="item"><span>#${i+1} ${u.username}</span><span>${u.balance} 💰</span></div>`;
+                });
+            });
+        }
+        function closeRank() { document.getElementById('leaderboard-screen').style.display = 'none'; }
+
+        // 6. Helpers
+        function updateUI() {
+            document.getElementById('balance').innerText = balance.toLocaleString();
+            document.getElementById('energy-text').innerText = energy;
+            document.getElementById('energy-bar-fill').style.width = (energy/maxEnergy*100) + "%";
+        }
+        function saveData() { db.ref('users/' + userId).set({ balance, username }); }
+        setInterval(() => { if(energy < maxEnergy){ energy++; updateUI(); } }, 2000);
+    </script>
+</body>
+</html>
